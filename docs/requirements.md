@@ -14,9 +14,12 @@
 
 ## 2. Non-Functional / System Requirements
 
-* **High Availability & Fault Tolerance:** Zero single point of failure (SPOF); horizontal scalability across stateless workers; distributed leader election so multiple scheduler instances never double-trigger a job.
-* **Concurrency & Consistency:** Safe task claiming across concurrent workers via PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED`; strict ACID transactions for all internal scheduler state transitions.
-* *(To be refined next: target throughput, dispatch latency SLA, and retention policies)*
+* **Consistency over Execution Latency:** Fast synchronous API acknowledgement (`202 Accepted` / `201 Created`) upon persisting the job; relaxed background dispatch latency in favor of strict ACID state transitions, `SELECT ... FOR UPDATE SKIP LOCKED` concurrency safety, and DAG dependency integrity.
+* **High Throughput & Burst Absorption:** Distributed worker execution powered by Java 21 virtual threads and PostgreSQL queue claiming to sustain high job volumes (~10–25 jobs/sec steady baseline, ~100–200+ jobs/sec burst simulations) without lock thrashing or dropped requests.
+* **High Availability & Crash Recovery:** Zero single point of failure (SPOF) in the application tier; active leader election for cron scheduling and stale-run sweeping; worker heartbeats (5–10s interval) with lease expiration (30s) and graceful shutdown draining (15–30s) so crashed nodes never leave runs stuck in `RUNNING`.
+* **Priority-Aware Durability:** Strongest durability and recovery guarantees enforced for `HIGH` priority jobs (strict persistence before ack, full retry/DLQ tracking), with pragmatic, lightweight overhead for lower-priority tasks.
+* **Resource-Conscious Footprint (Cost):** No external billing budget for v1 simulated load testing; optimized for a modest single-node/local resource footprint with bounded HikariCP connection pools, poll rates, and concurrency limits.
+* **Security & Observability:** JWT-secured REST endpoints, per-job-type rate limiting, structured correlation logs (`job_id`, `run_id`), and operational metrics exported via Spring Boot Actuator, Prometheus, and Grafana.
 
 ---
 
