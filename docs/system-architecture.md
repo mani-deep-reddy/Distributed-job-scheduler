@@ -13,42 +13,16 @@ The Distributed Job Scheduler uses a **unified service node topology** for v1: e
 ## 1.2 High-Level Architecture Diagram
 
 ```mermaid
-flowchart TB
-    Client["Client / Caller Services"]
-    LB["Load Balancer / API Gateway"]
 
-    subgraph AppNode["Spring Boot Service Node (Horizontally Scalable)"]
-        API["API & Ingestion Layer<br/>(JWT Auth, Idempotency, Validation)"]
-        Sched["Scheduler / Coordinator<br/>(Leader-Guarded Cron, DAG Engine, Lease Reaper)"]
-        Pool["Worker Pool Service<br/>(Virtual Threads, Concurrency Cap, Heartbeats)"]
-        Handlers["Job Handlers / Playbooks<br/>(WEBHOOK, SEND_EMAIL, Custom Handlers)"]
-    end
-
-    subgraph DataObs["Persistence & Observability"]
-        PGPrimary[("PostgreSQL Primary<br/>(Jobs, DAGs, Queue, Leases)")]
-        PGReplica[("PostgreSQL Read Replica<br/>(Optional: History & Logs)")]
-        Obs["Spring Actuator + Prometheus + Grafana"]
-    end
-
-    External["External Targets<br/>(Webhooks, SMTP, Downstream APIs)"]
-
-    Client -->|"REST (POST /jobs, GET /runs)"| LB
-    LB --> API
-
-    API -->|"Persist Jobs & Edges"| PGPrimary
-    API -.->|"Read Status / Logs"| PGReplica
-
-    Sched <-->|"Cron Ticks, DAG Readiness & Stale Leases"| PGPrimary
-    Sched -->|"Promotes Ready Runs to Queue"| Pool
-
-    Pool <-->|"Claim (FOR UPDATE SKIP LOCKED) & Heartbeats"| PGPrimary
-    Pool -->|"Dispatches Claimed Run"| Handlers
-    Handlers -->|"Executes Task"| External
-    Handlers -->|"Reports Outcome"| Pool
-
-    API -.->|"Metrics & Health"| Obs
-    Sched -.->|"Metrics & Health"| Obs
-    Pool -.->|"Metrics & Health"| Obs
+flowchart LR
+    Client["Client"] --> API["API & Ingestion"]
+    API --> DB[("PostgreSQL")]
+    Scheduler["Scheduler / Coordinator"] <--> DB
+    Workers["Worker Pool"] <--> DB
+    Workers --> Targets["External Targets"]
+    API -.-> Obs["Observability"]
+    Scheduler -.-> Obs
+    Workers -.-> Obs
 ```
 
 ---
