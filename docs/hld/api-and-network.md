@@ -21,7 +21,7 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
 ### Job Ingestion & Inspection
 - **`POST /jobs`**
   - Requires an `Idempotency-Key` header, scoped per owner (`UNIQUE(owner_id, idempotency_key)`).
-  - Performs fast syntactic, auth, and cron/payload validation, persists the job/DAG definition to PostgreSQL, and returns `201 Created` or `202 Accepted`.
+  - Performs fast syntactic, auth, payload-size, and cron validation, persists the job definition, parent dependency edges (`dependsOn`, scoped to one-off jobs in v1), and initial run (`PENDING` or `WAITING_FOR_DEPS`) to PostgreSQL, and returns `201 Created` or `202 Accepted`.
   - May include a non-blocking advisory warning in the response if a high density of scheduled/delayed jobs targets the same timestamp window, without rejecting valid work.
   - Deeper graph checks (missing upstream IDs, dependency cycles, or impossible constraints) run asynchronously in the Scheduler, routing unrunnable jobs to DLQ (`FAILED`) with a clear failure reason.
 - **`GET /jobs`** and **`GET /jobs/{id}`**
@@ -32,7 +32,7 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
   - Pauses or resumes future recurring cron schedule ticks without interrupting runs that are already executing.
 - **`POST /jobs/{id}/cancel?cascade=true|false`**
   - Marks queued (`PENDING`) runs as `CANCELED` and stops future cron ticks.
-  - Does **not** attempt mid-flight cancellation of already-`RUNNING` tasks in v1 (cron jobs finish their active run and skip subsequent ticks).
+ - Does **not** attempt mid-flight cancellation of already-`RUNNING` tasks on API cancel in v1 (though a node receiving `SIGTERM` drains in-flight runs for `15–30s` and releases unfinished stragglers back to `PENDING` without burning a retry).
   - If downstream DAG dependents exist and `cascade` is not specified, returns `409 Conflict` listing affected downstream job IDs so the caller can confirm:
     - `cascade=true`: Cancels the target job and downstream dependents together.
     - `cascade=false`: Cancels only the target job; upstream work completes as normal while downstream jobs fail/block when their unmet dependency cannot succeed.
