@@ -25,7 +25,7 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
   - May include a non-blocking advisory warning in the response if a high density of scheduled/delayed jobs targets the same timestamp window, without rejecting valid work.
   - Deeper graph checks (missing upstream IDs, dependency cycles, or impossible constraints) run asynchronously in the Scheduler, routing unrunnable jobs to DLQ (`FAILED`) with a clear failure reason.
 - **`GET /jobs`** and **`GET /jobs/{id}`**
-  - Lists or fetches job definitions scoped to the caller, including DAG relationship metadata (upstream/downstream job IDs and dependent flags).
+  - Lists or fetches job definitions scoped to the caller, exposing upstream parent dependency metadata (`dependsOn` job IDs) rather than tracking downstream child lists on parent jobs.
 
 ### Schedule, Cancellation & Manual Trigger Controls
 - **`POST /jobs/{id}/pause`** and **`POST /jobs/{id}/resume`**
