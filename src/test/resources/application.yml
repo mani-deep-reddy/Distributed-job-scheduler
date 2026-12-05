@@ -31,6 +31,21 @@ scheduler:
     cron:
       max-catchup-ticks: 100
 
+# Worker tests invoke services directly; the polling loop must not race fixtures.
+worker:
+  enabled: false
+  poll-interval: 1s
+  max-concurrent-runs: 4
+  claim-batch-size: 4
+  lease-duration: 20m
+  heartbeat-interval: 10m
+  shutdown-grace: 2s
+  medium-starvation-threshold: 30s
+  low-starvation-threshold: 60s
+  retry:
+    max-backoff: 1m
+    jitter-ratio: 0.0
+
 springdoc:
   api-docs:
     enabled: false

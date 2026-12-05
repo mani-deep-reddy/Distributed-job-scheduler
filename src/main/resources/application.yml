@@ -60,3 +60,18 @@ scheduler:
     interval: 1s
     cron:
       max-catchup-ticks: 100
+
+worker:
+  enabled: ${WORKER_ENABLED:true}
+  instance-id: ${WORKER_INSTANCE_ID:}
+  poll-interval: 250ms
+  max-concurrent-runs: ${WORKER_MAX_CONCURRENT_RUNS:10}
+  claim-batch-size: 10
+  lease-duration: 30s
+  heartbeat-interval: 10s
+  shutdown-grace: 20s
+  medium-starvation-threshold: 30s
+  low-starvation-threshold: 60s
+  retry:
+    max-backoff: 5m
+    jitter-ratio: 0.2

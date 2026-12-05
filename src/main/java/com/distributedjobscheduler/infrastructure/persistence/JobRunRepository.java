@@ -1,6 +1,7 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
 import com.distributedjobscheduler.domain.model.JobRun;
+import com.distributedjobscheduler.domain.policy.JobFailureCode;
 import com.distributedjobscheduler.domain.policy.JobRunStatus;
 import java.time.Instant;
 import java.util.Collection;
@@ -232,6 +233,7 @@ public class JobRunRepository {
                                    THEN GREATEST(r.attempt - 1, 0) ELSE r.attempt END,
                     claimed_by_instance = NULL,
                     lease_expires_at = NULL,
+                    heartbeat_at = NULL,
                     finished_at = CASE WHEN r.attempt <= j.max_retries
                                        THEN NULL ELSE :now END,
                     duration_ms = CASE WHEN r.attempt <= j.max_retries
@@ -256,7 +258,7 @@ public class JobRunRepository {
                         .addValue("pendingStatus", JobRunStatus.PENDING.name())
                         .addValue("failedStatus", JobRunStatus.FAILED.name())
                         .addValue("runningStatus", JobRunStatus.RUNNING.name())
-                        .addValue("leaseExpired", "LEASE_EXPIRED")
+                        .addValue("leaseExpired", JobFailureCode.LEASE_EXPIRED)
                         .addValue("leaseExpiredReason",
                                 "Worker lease expired before the run completed")
                         .addValue("now", SqlTime.toOffsetDateTime(now)));

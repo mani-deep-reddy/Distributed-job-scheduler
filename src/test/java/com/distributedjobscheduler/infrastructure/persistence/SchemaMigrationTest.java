@@ -37,7 +37,7 @@ class SchemaMigrationTest {
                 "SELECT version FROM flyway_schema_history WHERE success = TRUE ORDER BY installed_rank",
                 String.class);
 
-        assertThat(versions).contains("1", "2", "3", "4");
+        assertThat(versions).contains("1", "2", "3", "4", "5");
     }
 
     @Test
@@ -66,7 +66,17 @@ class SchemaMigrationTest {
                 "idx_job_runs_job_id_created",
                 "idx_job_runs_retry_wait",
                 "idx_job_runs_waiting_deps",
+                "idx_job_runs_running_owner",
                 "idx_jobs_active_cron");
+    }
+
+    @Test
+    void jobRunsExposeWorkerHeartbeatTimestamp() {
+        List<String> columns = jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'job_runs'",
+                String.class);
+
+        assertThat(columns).contains("heartbeat_at");
     }
 
     @Test
