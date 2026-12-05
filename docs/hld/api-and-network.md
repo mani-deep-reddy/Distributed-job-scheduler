@@ -21,7 +21,7 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
 ### Job Ingestion & Inspection
 - **`POST /jobs`**
   - Requires an `Idempotency-Key` header, scoped per owner (`UNIQUE(owner_id, idempotency_key)`).
-  - Performs fast syntactic, auth, payload-size, and cron validation, persists the job definition, parent dependency edges (`dependsOn`, scoped to one-off jobs in v1), and initial run (`PENDING` or `WAITING_FOR_DEPS`) to PostgreSQL, and returns `201 Created` or `202 Accepted`.
+  - Performs fast syntactic, auth, payload-size, and cron validation, persists the job definition, parent dependency edges (`dependsOn`, scoped to one-off jobs in v1), and initial run (`PENDING` or `WAITING_DEPS`) to PostgreSQL, and returns `201 Created` or `202 Accepted`.
   - May include a non-blocking advisory warning in the response if a high density of scheduled/delayed jobs targets the same timestamp window, without rejecting valid work.
   - Deeper graph checks (missing upstream IDs, dependency cycles, or impossible constraints) run asynchronously in the Scheduler, routing unrunnable jobs to DLQ (`FAILED`) with a clear failure reason.
 - **`GET /jobs`** and **`GET /jobs/{id}`**
@@ -31,11 +31,12 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
 - **`POST /jobs/{id}/pause`** and **`POST /jobs/{id}/resume`**
   - Pauses or resumes future recurring cron schedule ticks without interrupting runs that are already executing.
 - **`POST /jobs/{id}/cancel?cascade=true|false`**
-  - Marks queued (`PENDING`) runs as `CANCELED` and stops future cron ticks.
+  - Marks unstarted (`WAITING_DEPS` / `PENDING`) runs of the target job as `CANCELLED` and stops future cron ticks.
  - Does **not** attempt mid-flight cancellation of already-`RUNNING` tasks on API cancel in v1 (though a node receiving `SIGTERM` drains in-flight runs for `15–30s` and releases unfinished stragglers back to `PENDING` without burning a retry).
-  - If downstream DAG dependents exist and `cascade` is not specified, returns `409 Conflict` listing affected downstream job IDs so the caller can confirm:
-    - `cascade=true`: Cancels the target job and downstream dependents together.
-    - `cascade=false`: Cancels only the target job; upstream work completes as normal while downstream jobs fail/block when their unmet dependency cannot succeed.
+  - Upstream dependency cancellation happens **only** with `cascade=true`.
+  - If `cascade=false` and unstarted upstream dependencies exist (or upstream cancellation is required), returns `409 Conflict` listing the affected upstream job IDs so the caller can confirm.
+  - `cascade=true`: Cancels eligible unstarted upstream work together with the target's unstarted runs, and stops future cron ticks. Upstream jobs already `RUNNING`, `SUCCEEDED`, or `FAILED` are left unchanged and returned in `alreadyRanUpstreamJobIds`.
+  - The response reports `cancelledJobIds`, `alreadyRanUpstreamJobIds`, and explanatory `notes`.
 - **`POST /jobs/{id}/trigger`**
   - Enqueues an immediate ad-hoc run without dropping future scheduled cron ticks by default.
   - Rejects with `409 Conflict` in v1 if unmet upstream DAG dependencies exist.
@@ -44,8 +45,8 @@ This document defines the HTTP/REST API surface, authentication and ownership ru
 - **`GET /jobs/{id}/runs`** and **`GET /runs/{runId}`**
   - Returns run history, states, timestamps, and failure reasons for owned jobs.
 - **`POST /runs/{runId}/retry`**
-  - Creates a new retry run attempt (`new run_id`) from DLQ only when the failure reason is retryable (e.g., transient error, timeout, worker crash).
-  - Blocks retries (`400`/`409`) when the failure stems from invalid or impossible job configuration.
+  - Re-queues the existing `FAILED` run in place (`status = 'PENDING'`, `next_run_at = NOW()`, `attempt = 0`, clearing prior failure/lease fields); it does not create a new `run_id`.
+  - Allowed only when the failure reason is retryable (e.g., transient error, timeout, worker crash). Non-retryable failures (`CYCLE_DETECTED`, `MISSING_DEPENDENCY`, `UPSTREAM_FAILED`, `UPSTREAM_CANCELLED`, `INVALID_PAYLOAD`) are rejected with `409 Conflict` unless the underlying job/dependency issue is fixed.
 
 ---
 

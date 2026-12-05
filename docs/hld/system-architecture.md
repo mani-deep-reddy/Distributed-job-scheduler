@@ -47,7 +47,7 @@ flowchart LR
 ### 3. Scheduler / Coordinator
 * **Leader-Guarded Time & Sweep Loops:** Uses active leader election so only one coordinator evaluates due cron expressions (enforcing `UNIQUE(job_id, scheduled_for)`) and sweeps expired worker leases.
 * **DAG Dependency Engine:** Evaluates dependency graphs at runtime—detecting invalid cycles, unlocking downstream runs once all `dependsOn` parent runs succeed, and cascading `FAILED` status downstream if an upstream dependency fails.
-* **Queue Preparation:** Promotes eligible, unblocked runs (`WAITING_FOR_DEPS` -> `PENDING`) into the ready queue seam for the Worker Pool without executing heavy job payloads itself.
+* **Queue Preparation:** Promotes eligible, unblocked runs (`WAITING_DEPS` -> `PENDING`) into the ready queue seam for the Worker Pool without executing heavy job payloads itself.
 
 ### 4. Worker Pool Service
 * **Bounded Concurrency Control:** Uses Java 21 Virtual Threads paired with explicit concurrency caps/semaphores so traffic bursts never spawn unbounded threads or exhaust database/socket pools.
@@ -67,7 +67,7 @@ flowchart LR
 ## 1.4 End-to-End Execution Flow
 
 1. **Submission:** Client sends `POST /jobs` with a JWT and `Idempotency-Key`. The API layer validates the payload, persists the job definition and dependency links to PostgreSQL, and returns `201 Created` / `202 Accepted`.
-2. **Scheduling & Readiness:** The Scheduler evaluates due cron schedules (inserting `PENDING` runs) and resolves parent-only DAG dependencies—promoting `WAITING_FOR_DEPS` runs to `PENDING` when parents succeed, or routing cyclic/upstream-failed runs to `FAILED` (DLQ).
+2. **Scheduling & Readiness:** The Scheduler evaluates due cron schedules (inserting `PENDING` runs) and resolves parent-only DAG dependencies—promoting `WAITING_DEPS` runs to `PENDING` when parents succeed, or routing cyclic/upstream-failed runs to `FAILED` (DLQ).
 3. **Claiming:** A Worker Pool poller claims a bounded batch of ready runs via `SELECT ... FOR UPDATE SKIP LOCKED`, updates them to `RUNNING` with a lease owner and timestamp, and commits immediately.
 4. **Execution & Heartbeats:** A virtual thread hydrates the run context, starts periodic heartbeat ticks, and invokes the matching `JobHandler` playbook (with a hard timeout).
 5. **Completion or Recovery:**
