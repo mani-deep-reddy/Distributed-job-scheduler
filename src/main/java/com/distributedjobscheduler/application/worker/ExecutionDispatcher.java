@@ -84,7 +84,7 @@ public class ExecutionDispatcher {
                 workerThreadFactory(),
                 new ThreadPoolExecutor.AbortPolicy());
         this.handlerExecutor = Executors.newVirtualThreadPerTaskExecutor();
-        this.executionTimer = Timer.builder("worker.execution.duration")
+        this.executionTimer = Timer.builder("job.runs.execution.duration")
                 .description("Time spent executing and committing a claimed run")
                 .register(meterRegistry);
     }

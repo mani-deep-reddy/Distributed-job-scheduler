@@ -2,8 +2,6 @@ package com.distributedjobscheduler.application.worker;
 
 import com.distributedjobscheduler.domain.model.ClaimedRun;
 import com.distributedjobscheduler.infrastructure.config.WorkerProperties;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
 import org.slf4j.Logger;
@@ -27,21 +25,16 @@ public class WorkerCoordinator {
     private final RunClaimService claimService;
     private final ExecutionDispatcher dispatcher;
     private final LeaseHeartbeatManager heartbeatManager;
-    private final Counter claimed;
 
     public WorkerCoordinator(
             WorkerProperties properties,
             RunClaimService claimService,
             ExecutionDispatcher dispatcher,
-            LeaseHeartbeatManager heartbeatManager,
-            MeterRegistry meterRegistry) {
+            LeaseHeartbeatManager heartbeatManager) {
         this.properties = properties;
         this.claimService = claimService;
         this.dispatcher = dispatcher;
         this.heartbeatManager = heartbeatManager;
-        this.claimed = Counter.builder("worker.runs.claimed")
-                .description("Runs claimed by this worker")
-                .register(meterRegistry);
     }
 
     @Scheduled(fixedDelayString = "${worker.poll-interval:250ms}")
@@ -63,9 +56,6 @@ public class WorkerCoordinator {
             return;
         }
 
-        if (!claimedRuns.isEmpty()) {
-            claimed.increment(claimedRuns.size());
-        }
         for (ClaimedRun claimedRun : claimedRuns) {
             if (!dispatcher.submit(claimedRun)) {
                 // Capacity/shutdown raced the claim. The lease remains and the

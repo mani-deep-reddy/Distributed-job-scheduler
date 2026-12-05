@@ -6,7 +6,6 @@ import com.distributedjobscheduler.domain.policy.Priority;
 import com.distributedjobscheduler.domain.policy.RetryPolicy;
 import com.distributedjobscheduler.domain.policy.ScheduleType;
 import com.distributedjobscheduler.infrastructure.config.WorkerProperties;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -95,8 +94,7 @@ class WorkerCoordinatorTest {
                 properties,
                 claimService,
                 dispatcher,
-                heartbeatManager,
-                new SimpleMeterRegistry());
+                heartbeatManager);
     }
 
     private WorkerProperties properties(boolean enabled) {

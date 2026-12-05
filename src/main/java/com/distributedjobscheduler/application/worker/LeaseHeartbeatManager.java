@@ -47,7 +47,7 @@ public class LeaseHeartbeatManager {
         this.workerInstanceId = workerInstanceId;
         this.properties = properties;
         this.clock = clock;
-        this.leaseLost = Counter.builder("worker.lease.lost")
+        this.leaseLost = Counter.builder("job.runs.heartbeat.lost")
                 .description("Active tasks whose lease could no longer be renewed")
                 .register(meterRegistry);
     }
