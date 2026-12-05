@@ -5,9 +5,16 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
 
+/**
+ * Stateless security configuration.
+ *
+ * <p>No sessions or CSRF tokens are used because callers authenticate with bearer
+ * JWTs. Only actuator health/info and API docs are public; everything else requires
+ * a verified token. Security failures are rendered as RFC 9457 ProblemDetail.
+ */
 @Configuration
 public class SecurityConfig {
 

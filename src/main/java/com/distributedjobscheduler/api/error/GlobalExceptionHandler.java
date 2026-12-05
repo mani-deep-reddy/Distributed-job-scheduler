@@ -1,16 +1,20 @@
 package com.distributedjobscheduler.api.error;
 
-import com.distributedjobscheduler.application.CancelConflictException;
-import com.distributedjobscheduler.application.DependencyNotSatisfiedException;
-import com.distributedjobscheduler.application.IdempotencyConflictException;
-import com.distributedjobscheduler.application.InvalidCursorException;
-import com.distributedjobscheduler.application.InvalidJobRequestException;
-import com.distributedjobscheduler.application.JobNotFoundException;
-import com.distributedjobscheduler.application.RateLimitExceededException;
+import com.distributedjobscheduler.application.exception.CancelConflictException;
+import com.distributedjobscheduler.application.exception.DependencyNotSatisfiedException;
+import com.distributedjobscheduler.application.exception.IdempotencyConflictException;
+import com.distributedjobscheduler.application.exception.InvalidCursorException;
+import com.distributedjobscheduler.application.exception.InvalidJobRequestException;
+import com.distributedjobscheduler.application.exception.JobNotFoundException;
+import com.distributedjobscheduler.application.exception.RateLimitExceededException;
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -20,20 +24,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.net.URI;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
+/**
+ * One RFC 9457 mapping table for API failures.
+ *
+ * <p>Each handler sets a stable {@code code} property so clients can branch on a
+ * contract value instead of parsing human-readable detail text.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -236,6 +241,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleStateConflict(
             RuntimeException exception,
             HttpServletRequest request) {
+        // Domain guards use these exceptions for illegal transitions and bad
+        // command state; the LLD maps them to 409 rather than 400/500.
         return response(problem(
                 HttpStatus.CONFLICT,
                 "Conflict",
@@ -248,6 +255,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleDataIntegrityViolation(
             DataIntegrityViolationException exception,
             HttpServletRequest request) {
+        // Keep schema/constraint details server-side; the client only needs a
+        // stable conflict code without internal table information.
         log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
         return response(problem(
                 HttpStatus.CONFLICT,
@@ -268,6 +277,7 @@ public class GlobalExceptionHandler {
                 "RATE_LIMITED",
                 request);
 
+        // 429 must advertise how long the caller should wait before retrying.
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -280,6 +290,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleUnexpected(
             Exception exception,
             HttpServletRequest request) {
+        // Last resort: log with the stack trace, but never expose internals to
+        // callers. All handled 4xx paths above keep the ProblemDetail contract.
         log.error("Unhandled request failure", exception);
         return response(problem(
                 HttpStatus.INTERNAL_SERVER_ERROR,

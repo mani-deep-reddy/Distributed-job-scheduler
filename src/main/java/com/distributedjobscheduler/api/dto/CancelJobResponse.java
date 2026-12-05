@@ -1,7 +1,6 @@
 package com.distributedjobscheduler.api.dto;
 
-import com.distributedjobscheduler.domain.JobStatus;
-
+import com.distributedjobscheduler.domain.policy.JobStatus;
 import java.util.List;
 import java.util.UUID;
 

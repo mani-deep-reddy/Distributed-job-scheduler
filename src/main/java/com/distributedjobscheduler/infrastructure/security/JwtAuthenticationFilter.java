@@ -2,9 +2,11 @@ package com.distributedjobscheduler.infrastructure.security;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletException;
+import java.io.IOException;
+import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -13,9 +15,12 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-import java.util.List;
-
+/**
+ * Verifies bearer JWTs once per request and populates the security context.
+ *
+ * <p>An invalid token is not rejected here: the context is left empty so the
+ * configured authentication entry point can return a consistent 401 ProblemDetail.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -48,6 +53,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (JwtException | IllegalArgumentException e) {
+                // Do not throw from the filter; leaving the context unauthenticated
+                // lets the entry point produce the same 401 shape for every reason.
                 SecurityContextHolder.clearContext();
                 request.setAttribute(JWT_ERROR_ATTRIBUTE, e.getMessage());
             }

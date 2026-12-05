@@ -1,16 +1,22 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
-import com.distributedjobscheduler.domain.Job;
-import com.distributedjobscheduler.domain.JobStatus;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.stereotype.Repository;
-
+import com.distributedjobscheduler.domain.model.Job;
+import com.distributedjobscheduler.domain.policy.JobStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
+/**
+ * Native JDBC repository for job definitions.
+ *
+ * <p>SQL is explicit because idempotency and pagination rely on PostgreSQL
+ * primitives (transaction advisory locks, row-value keyset comparison) that are
+ * clearer here than through derived queries.
+ */
 @Repository
 public class JobRepository {
 
@@ -97,6 +103,9 @@ public class JobRepository {
     /**
      * Transaction-scoped PostgreSQL advisory lock. A false result means another
      * request for the same (owner, idempotency key) is currently in flight.
+     *
+     * <p>The lock is released automatically at commit/rollback, so it cannot be
+     * leaked by a request that fails after acquiring it.
      */
     public boolean tryAcquireIdempotencyLock(String lockKey) {
         Boolean acquired = jdbc.queryForObject(
@@ -115,10 +124,13 @@ public class JobRepository {
         StringBuilder sql = new StringBuilder("SELECT " + JOB_COLUMNS + " FROM jobs WHERE 1 = 1");
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("limit", limit);
 
+        // Owner filtering stays in SQL so admin/non-admin listing share one query.
         if (ownerId != null) {
             sql.append(" AND owner_id = :ownerId");
             params.addValue("ownerId", ownerId);
         }
+        // Row-value comparison is the keyset cursor: strictly older (created_at, id)
+        // pairs, using the id as tie-breaker for jobs created in the same microsecond.
         if (cursorCreatedAt != null) {
             sql.append(" AND (created_at, id) < (:cursorCreatedAt, :cursorId)");
             params.addValue("cursorCreatedAt", SqlTime.toOffsetDateTime(cursorCreatedAt));
@@ -134,6 +146,8 @@ public class JobRepository {
             JobStatus expectedStatus,
             JobStatus targetStatus,
             Instant updatedAt) {
+        // Compare-and-set fence: callers pass the status they observed, so a
+        // concurrent transition yields zero rows instead of a lost update.
         int rows = jdbc.update("""
                 UPDATE jobs
                 SET status = :targetStatus,

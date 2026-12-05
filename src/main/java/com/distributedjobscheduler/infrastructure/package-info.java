@@ -1,4 +1,6 @@
 /**
- * Infrastructure adapters: persistence, scheduling, execution, security, and observability.
+ * Infrastructure adapters: persistence, security, scheduling, execution, and observability.
+ *
+ * <p>Sub-packages: {@code config}, {@code persistence}, {@code security}.
  */
 package com.distributedjobscheduler.infrastructure;

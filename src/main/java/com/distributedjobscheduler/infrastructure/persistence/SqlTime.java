@@ -4,6 +4,10 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
+/**
+ * Converts between {@link Instant} and the UTC {@link OffsetDateTime} the JDBC
+ * driver expects, keeping timestamp precision consistent across all repositories.
+ */
 final class SqlTime {
 
     private SqlTime() {

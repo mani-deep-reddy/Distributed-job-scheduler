@@ -1,21 +1,23 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
-import com.distributedjobscheduler.domain.Job;
-import com.distributedjobscheduler.domain.JobStatus;
-import com.distributedjobscheduler.domain.Priority;
-import com.distributedjobscheduler.domain.RetryPolicy;
-import com.distributedjobscheduler.domain.ScheduleType;
+import com.distributedjobscheduler.domain.model.Job;
+import com.distributedjobscheduler.domain.policy.JobStatus;
+import com.distributedjobscheduler.domain.policy.Priority;
+import com.distributedjobscheduler.domain.policy.RetryPolicy;
+import com.distributedjobscheduler.domain.policy.ScheduleType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
+/**
+ * Maps a {@code jobs} row, converting JSONB text back into a Jackson tree.
+ */
 @Component
 class JobRowMapper implements RowMapper<Job> {
 

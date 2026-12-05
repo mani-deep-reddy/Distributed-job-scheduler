@@ -1,7 +1,6 @@
 package com.distributedjobscheduler.api.dto;
 
-import com.distributedjobscheduler.domain.JobRunStatus;
-
+import com.distributedjobscheduler.domain.policy.JobRunStatus;
 import java.time.Instant;
 import java.util.UUID;
 

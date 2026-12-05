@@ -1,16 +1,21 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
-import com.distributedjobscheduler.domain.JobRun;
-import com.distributedjobscheduler.domain.JobRunStatus;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.stereotype.Repository;
-
+import com.distributedjobscheduler.domain.model.JobRun;
+import com.distributedjobscheduler.domain.policy.JobRunStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
+/**
+ * JDBC access to job runs.
+ *
+ * <p>Runs are a hot table: the unique {@code (job_id, scheduled_for)} key prevents
+ * duplicate cron ticks/triggers, and cancellation only touches unstarted rows.
+ */
 @Repository
 public class JobRunRepository {
 
@@ -84,6 +89,8 @@ public class JobRunRepository {
             String failureCode,
             String failureReason,
             Instant updatedAt) {
+        // Only WAITING_DEPS/PENDING rows are touched. RUNNING rows are in-flight
+        // and must never be mutated by cancellation in v1.
         return jdbc.update("""
                 UPDATE job_runs
                 SET status = :cancelledStatus,

@@ -1,17 +1,23 @@
 package com.distributedjobscheduler.infrastructure.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.stereotype.Service;
-
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import javax.crypto.SecretKey;
+import org.springframework.stereotype.Service;
 
+/**
+ * Issues and verifies HMAC-signed JWTs.
+ *
+ * <p>Verification enforces signature, issuer, and expiration. The {@code sub} claim
+ * becomes the owner id, while {@code role=ADMIN} is the only way to bypass ownership
+ * filtering. Secrets must decode to at least 256 bits.
+ */
 @Service
 public class JwtService {
 
@@ -55,6 +61,8 @@ public class JwtService {
     }
 
     private static SecretKey signingKey(String secret) {
+        // Accept either a base64-encoded key (operations-friendly) or a raw string
+        // (local development). Fail fast on weak keys rather than silently using HS256.
         byte[] keyBytes;
         try {
             keyBytes = Decoders.BASE64.decode(secret);

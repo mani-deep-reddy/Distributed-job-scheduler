@@ -1,11 +1,6 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
-import com.distributedjobscheduler.domain.JobStatus;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
-import org.springframework.stereotype.Repository;
-
+import com.distributedjobscheduler.domain.policy.JobStatus;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -13,7 +8,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.stereotype.Repository;
 
+/**
+ * JDBC access to dependency edges.
+ *
+ * <p>{@code depends_on_job_id} intentionally has no foreign key: ingestion can
+ * persist edges before parents exist, and async DAG validation later classifies
+ * missing parents. Queries here treat a missing parent as unsatisfied.
+ */
 @Repository
 public class JobDependencyRepository {
 
@@ -27,6 +33,7 @@ public class JobDependencyRepository {
         if (dependsOnJobIds.isEmpty()) {
             return;
         }
+        // Batch the edges so a wide DAG is one round trip, not N inserts.
         List<SqlParameterSource> batch = new ArrayList<>(dependsOnJobIds.size());
         for (UUID dependsOnJobId : dependsOnJobIds) {
             batch.add(new MapSqlParameterSource()
@@ -80,6 +87,9 @@ public class JobDependencyRepository {
     }
 
     public List<UUID> findUnsatisfiedUpstreamJobIds(UUID jobId) {
+        // LEFT JOIN is deliberate: a missing parent has no jobs row, but the edge
+        // still exists and must block triggering until async validation resolves it.
+        // A parent is satisfied only when COMPLETED or when it has a SUCCEEDED run.
         return jdbc.queryForList("""
                 SELECT d.depends_on_job_id
                 FROM job_dependencies d
@@ -104,6 +114,9 @@ public class JobDependencyRepository {
     }
 
     public List<UpstreamJobState> findUpstreamStates(UUID jobId) {
+        // One read classifies parents for cancel/cascade: already started or
+        // completed parents are reported, while only unstarted ones are eligible
+        // for cancellation. Keeping this in SQL avoids racing separate queries.
         return jdbc.query("""
                 SELECT j.id,
                        j.owner_id,

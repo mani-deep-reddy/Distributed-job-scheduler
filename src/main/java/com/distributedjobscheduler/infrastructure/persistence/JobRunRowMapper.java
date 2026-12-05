@@ -1,18 +1,20 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
-import com.distributedjobscheduler.domain.JobRun;
-import com.distributedjobscheduler.domain.JobRunStatus;
+import com.distributedjobscheduler.domain.model.JobRun;
+import com.distributedjobscheduler.domain.policy.JobRunStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
+/**
+ * Maps a {@code job_runs} row, normalizing timestamp and nullable JSONB columns.
+ */
 @Component
 class JobRunRowMapper implements RowMapper<JobRun> {
 
