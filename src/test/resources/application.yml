@@ -19,6 +19,24 @@ security:
     secret: c2xpY2UtMS10ZXN0LXNlY3JldC1tdXN0LWJlLWF0LWxlYXN0LTMyLWJ5dGVz
     issuer: distributed-job-scheduler-test
 
+# Integration tests isolate/rate-limit scenarios explicitly; a shared test
+# context must not reject unrelated POSTs because of accumulated counters.
+api:
+  rate-limit:
+    enabled: false
+  metrics:
+    queue-refresh-interval: 1h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
 # Integration tests drive sweeps explicitly for determinism; the production
 # scheduler loop must not race test fixtures.
 scheduler:

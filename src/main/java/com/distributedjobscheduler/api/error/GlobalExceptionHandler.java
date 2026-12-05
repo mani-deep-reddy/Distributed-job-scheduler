@@ -7,6 +7,8 @@ import com.distributedjobscheduler.application.exception.InvalidCursorException;
 import com.distributedjobscheduler.application.exception.InvalidJobRequestException;
 import com.distributedjobscheduler.application.exception.JobNotFoundException;
 import com.distributedjobscheduler.application.exception.RateLimitExceededException;
+import com.distributedjobscheduler.application.exception.ReplayNotAllowedException;
+import com.distributedjobscheduler.application.exception.RunNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -185,6 +187,34 @@ public class GlobalExceptionHandler {
                 request), HttpStatus.FORBIDDEN);
     }
 
+    @ExceptionHandler(RunNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleRunNotFound(
+            RunNotFoundException exception,
+            HttpServletRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.NOT_FOUND,
+                "Run not found",
+                exception.getMessage(),
+                "RUN_NOT_FOUND",
+                request);
+        problem.setProperty("runId", exception.runId());
+        return response(problem, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ReplayNotAllowedException.class)
+    public ResponseEntity<ProblemDetail> handleReplayNotAllowed(
+            ReplayNotAllowedException exception,
+            HttpServletRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.CONFLICT,
+                "Replay not allowed",
+                exception.getMessage(),
+                exception.code(),
+                request);
+        problem.setProperty("runId", exception.runId());
+        return response(problem, HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(AuthenticationCredentialsNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleUnauthenticated(
             AuthenticationCredentialsNotFoundException exception,
@@ -276,6 +306,10 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 "RATE_LIMITED",
                 request);
+        // Expose the rejected bucket so clients/operators can distinguish a tenant
+        // limit from a cluster-wide ingestion limit.
+        problem.setProperty("scope", exception.scope());
+        problem.setProperty("retryAfterSeconds", exception.retryAfterSeconds());
 
         // 429 must advertise how long the caller should wait before retrying.
         HttpHeaders headers = new HttpHeaders();

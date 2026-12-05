@@ -52,16 +52,16 @@ public class RunOutcomeService {
         this.retryBackoffPolicy = retryBackoffPolicy;
         this.workerInstanceId = workerInstanceId;
         this.clock = clock;
-        this.succeeded = Counter.builder("worker.runs.succeeded")
+        this.succeeded = Counter.builder("job.runs.succeeded")
                 .description("Runs that completed successfully on this worker")
                 .register(meterRegistry);
-        this.retryScheduled = Counter.builder("worker.runs.retry_scheduled")
+        this.retryScheduled = Counter.builder("job.runs.retries.scheduled")
                 .description("Runs moved to RETRY_WAIT by this worker")
                 .register(meterRegistry);
-        this.failed = Counter.builder("worker.runs.failed")
+        this.failed = Counter.builder("job.runs.dlq")
                 .description("Runs moved to terminal FAILED (DLQ) by this worker")
                 .register(meterRegistry);
-        this.leaseLost = Counter.builder("worker.runs.lease_lost")
+        this.leaseLost = Counter.builder("job.runs.lease.lost")
                 .description("Outcome writes rejected because the lease was reclaimed")
                 .register(meterRegistry);
     }

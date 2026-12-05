@@ -3,6 +3,8 @@ package com.distributedjobscheduler.application.worker;
 import com.distributedjobscheduler.domain.model.ClaimedRun;
 import com.distributedjobscheduler.infrastructure.config.WorkerProperties;
 import com.distributedjobscheduler.infrastructure.persistence.WorkerRunRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -22,16 +24,21 @@ public class RunClaimService {
     private final WorkerInstanceId workerInstanceId;
     private final WorkerProperties properties;
     private final Clock clock;
+    private final Counter claimed;
 
     public RunClaimService(
             WorkerRunRepository runRepository,
             WorkerInstanceId workerInstanceId,
             WorkerProperties properties,
-            Clock clock) {
+            Clock clock,
+            MeterRegistry meterRegistry) {
         this.runRepository = runRepository;
         this.workerInstanceId = workerInstanceId;
         this.properties = properties;
         this.clock = clock;
+        this.claimed = Counter.builder("job.runs.claimed")
+                .description("Runs claimed by workers")
+                .register(meterRegistry);
     }
 
     @Transactional
@@ -40,12 +47,16 @@ public class RunClaimService {
         if (batchSize <= 0) {
             return List.of();
         }
-        return runRepository.claimBatch(
+        List<ClaimedRun> claimedRuns = runRepository.claimBatch(
                 workerInstanceId.value(),
                 batchSize,
                 properties.leaseDuration(),
                 clock.instant(),
                 properties.mediumStarvationThreshold(),
                 properties.lowStarvationThreshold());
+        if (!claimedRuns.isEmpty()) {
+            claimed.increment(claimedRuns.size());
+        }
+        return claimedRuns;
     }
 }

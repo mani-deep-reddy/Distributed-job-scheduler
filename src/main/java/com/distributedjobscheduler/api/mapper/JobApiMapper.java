@@ -4,6 +4,7 @@ import com.distributedjobscheduler.api.dto.CancelJobResponse;
 import com.distributedjobscheduler.api.dto.CreateJobRequest;
 import com.distributedjobscheduler.api.dto.JobPageResponse;
 import com.distributedjobscheduler.api.dto.JobResponse;
+import com.distributedjobscheduler.api.dto.RetryPolicyResponse;
 import com.distributedjobscheduler.api.dto.TriggerJobResponse;
 import com.distributedjobscheduler.application.command.CreateJobCommand;
 import com.distributedjobscheduler.application.result.CancelJobResult;
@@ -74,11 +75,22 @@ public class JobApiMapper {
     private JobResponse toResponse(Job job, List<java.util.UUID> dependsOn) {
         return new JobResponse(
                 job.id(),
+                job.jobType(),
+                job.payload(),
                 job.status(),
                 job.scheduleType(),
                 job.scheduledFor(),
+                job.cronExpression(),
                 job.priority(),
+                new RetryPolicyResponse(
+                        job.retryPolicy().maxRetries(),
+                        job.retryPolicy().backoffBaseMs(),
+                        job.retryPolicy().timeoutMs()),
                 dependsOn,
+                job.failureCode(),
+                job.failureReason(),
+                job.createdAt(),
+                job.updatedAt(),
                 List.of());
     }
 }

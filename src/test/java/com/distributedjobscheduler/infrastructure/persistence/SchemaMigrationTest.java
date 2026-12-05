@@ -37,7 +37,7 @@ class SchemaMigrationTest {
                 "SELECT version FROM flyway_schema_history WHERE success = TRUE ORDER BY installed_rank",
                 String.class);
 
-        assertThat(versions).contains("1", "2", "3", "4", "5");
+        assertThat(versions).contains("1", "2", "3", "4", "5", "6");
     }
 
     @Test
@@ -50,7 +50,9 @@ class SchemaMigrationTest {
                 "jobs",
                 "job_dependencies",
                 "scheduler_leader_lease",
-                "job_runs");
+                "job_runs",
+                "rate_limit_buckets",
+                "job_run_replays");
 
         List<String> indexes = jdbc.queryForList(
                 "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
@@ -67,7 +69,10 @@ class SchemaMigrationTest {
                 "idx_job_runs_retry_wait",
                 "idx_job_runs_waiting_deps",
                 "idx_job_runs_running_owner",
-                "idx_jobs_active_cron");
+                "idx_jobs_active_cron",
+                "idx_job_run_replays_run",
+                "idx_job_runs_dlq",
+                "idx_job_runs_job_page");
     }
 
     @Test
@@ -240,6 +245,33 @@ class SchemaMigrationTest {
         assertThatThrownBy(() ->
                 insertRun(UUID.randomUUID(), UUID.randomUUID(), SCHEDULED_FOR, "PENDING", 0))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void replayAuditIsRemovedWithItsRun() {
+        UUID jobId = UUID.randomUUID();
+        insertOneOffJob(jobId, "owner-a", "replay-audit", SCHEDULED_FOR, "{}");
+        UUID runId = UUID.randomUUID();
+        insertRun(runId, jobId, SCHEDULED_FOR, "FAILED", 2);
+
+        jdbc.update("""
+                INSERT INTO job_run_replays (
+                    id, run_id, job_id, replayed_by, previous_status,
+                    previous_failure_code, previous_attempt, replayed_at
+                ) VALUES (?, ?, ?, 'operator', 'FAILED', 'HANDLER_FAILURE', 2, ?)
+                """,
+                UUID.randomUUID(),
+                runId,
+                jobId,
+                OffsetDateTime.ofInstant(SCHEDULED_FOR, ZoneOffset.UTC));
+
+        jdbc.update("DELETE FROM job_runs WHERE id = ?", runId);
+
+        Integer replayCount = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_run_replays WHERE run_id = ?",
+                Integer.class,
+                runId);
+        assertThat(replayCount).isZero();
     }
 
     private void insertOneOffJob(

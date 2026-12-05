@@ -13,6 +13,8 @@ import com.distributedjobscheduler.domain.policy.ScheduleType;
 import com.distributedjobscheduler.infrastructure.persistence.JobDependencyRepository;
 import com.distributedjobscheduler.infrastructure.persistence.JobRepository;
 import com.distributedjobscheduler.infrastructure.persistence.JobRunRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -39,18 +41,27 @@ public class JobIngestionService {
     private final JobDependencyRepository dependencyRepository;
     private final JobRunRepository runRepository;
     private final Clock clock;
+    private final Counter replays;
+    private final Counter conflicts;
 
     public JobIngestionService(
             JobRequestValidator validator,
             JobRepository jobRepository,
             JobDependencyRepository dependencyRepository,
             JobRunRepository runRepository,
-            Clock clock) {
+            Clock clock,
+            MeterRegistry meterRegistry) {
         this.validator = validator;
         this.jobRepository = jobRepository;
         this.dependencyRepository = dependencyRepository;
         this.runRepository = runRepository;
         this.clock = clock;
+        this.replays = Counter.builder("api.idempotency.replays")
+                .description("POST /jobs requests served from an existing idempotent job")
+                .register(meterRegistry);
+        this.conflicts = Counter.builder("api.idempotency.conflicts")
+                .description("POST /jobs requests rejected for idempotency conflicts")
+                .register(meterRegistry);
     }
 
     @Transactional
@@ -68,6 +79,7 @@ public class JobIngestionService {
         // still in flight; the lock is released automatically on commit/rollback.
         String lockKey = IdempotencyKeys.lockKey(actor.ownerId(), idempotencyKey);
         if (!jobRepository.tryAcquireIdempotencyLock(lockKey)) {
+            conflicts.increment();
             throw new IdempotencyConflictException(
                     "A request with this Idempotency-Key is currently in progress");
         }
@@ -80,9 +92,11 @@ public class JobIngestionService {
             Job job = existing.get();
             List<UUID> storedDependencies = dependencyRepository.findDependsOn(job.id());
             if (!matches(job, storedDependencies, validated, command)) {
+                conflicts.increment();
                 throw new IdempotencyConflictException(
                         "Idempotency-Key was already used with a different request body");
             }
+            replays.increment();
             return new JobCreationResult(job, storedDependencies, true);
         }
 

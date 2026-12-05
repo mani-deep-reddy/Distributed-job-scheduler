@@ -50,6 +50,17 @@ security:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:distributed-job-scheduler}
 
+# API ingestion limits are PostgreSQL-backed in v1. A global limit of 0 disables
+# the second cluster-wide gate while keeping per-owner limits active.
+api:
+  rate-limit:
+    enabled: ${API_RATE_LIMIT_ENABLED:true}
+    requests-per-window: ${API_RATE_LIMIT_REQUESTS_PER_WINDOW:120}
+    window: ${API_RATE_LIMIT_WINDOW:1m}
+    global-requests-per-window: ${API_RATE_LIMIT_GLOBAL_REQUESTS_PER_WINDOW:0}
+  metrics:
+    queue-refresh-interval: ${QUEUE_METRICS_REFRESH_INTERVAL:15s}
+
 scheduler:
   enabled: ${SCHEDULER_ENABLED:true}
   instance-id: ${SCHEDULER_INSTANCE_ID:}
