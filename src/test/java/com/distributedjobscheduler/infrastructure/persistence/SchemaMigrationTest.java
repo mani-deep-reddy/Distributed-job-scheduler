@@ -37,7 +37,7 @@ class SchemaMigrationTest {
                 "SELECT version FROM flyway_schema_history WHERE success = TRUE ORDER BY installed_rank",
                 String.class);
 
-        assertThat(versions).contains("1", "2", "3");
+        assertThat(versions).contains("1", "2", "3", "4");
     }
 
     @Test
@@ -63,7 +63,10 @@ class SchemaMigrationTest {
                 "uq_job_runs_job_scheduled",
                 "idx_job_runs_pending_poll",
                 "idx_job_runs_running_lease",
-                "idx_job_runs_job_id_created");
+                "idx_job_runs_job_id_created",
+                "idx_job_runs_retry_wait",
+                "idx_job_runs_waiting_deps",
+                "idx_jobs_active_cron");
     }
 
     @Test

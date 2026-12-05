@@ -1,8 +1,12 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
+import com.distributedjobscheduler.domain.model.CronSchedule;
 import com.distributedjobscheduler.domain.model.Job;
+import com.distributedjobscheduler.domain.model.JobHeader;
 import com.distributedjobscheduler.domain.policy.JobStatus;
+import com.distributedjobscheduler.domain.policy.ScheduleType;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -159,6 +163,74 @@ public class JobRepository {
                         .addValue("id", id)
                         .addValue("expectedStatus", expectedStatus.name())
                         .addValue("targetStatus", targetStatus.name())
+                        .addValue("updatedAt", SqlTime.toOffsetDateTime(updatedAt)));
+        return rows == 1;
+    }
+
+    /**
+     * Returns active cron definitions with the tick to resume after.
+     *
+     * <p>The anchor is the later of the last materialized tick and
+     * {@code updated_at}. Resume updates {@code updated_at}, so a paused interval
+     * is not replayed as a backlog.
+     */
+    public List<CronSchedule> findActiveCronSchedules() {
+        return jdbc.query("""
+                SELECT j.id,
+                       j.cron_expression,
+                       GREATEST(COALESCE(MAX(r.scheduled_for), j.updated_at), j.updated_at)
+                           AS anchor_at
+                FROM jobs j
+                LEFT JOIN job_runs r ON r.job_id = j.id
+                WHERE j.schedule_type = 'CRON'
+                  AND j.status = 'ACTIVE'
+                GROUP BY j.id, j.cron_expression, j.updated_at
+                ORDER BY j.id
+                """,
+                (rs, rowNum) -> new CronSchedule(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("cron_expression"),
+                        SqlTime.toInstant(rs.getObject("anchor_at", OffsetDateTime.class))));
+    }
+
+    /** Lightweight projection for DAG validation without loading payload JSON. */
+    public List<JobHeader> findAllHeaders() {
+        return jdbc.query("""
+                SELECT id, owner_id, schedule_type, status
+                FROM jobs
+                ORDER BY id
+                """,
+                (rs, rowNum) -> new JobHeader(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("owner_id"),
+                        ScheduleType.valueOf(rs.getString("schedule_type")),
+                        JobStatus.valueOf(rs.getString("status"))));
+    }
+
+    /**
+     * Marks a job definition invalid from ACTIVE only.
+     *
+     * <p>The expected-status predicate keeps a cancelled/completed job from being
+     * overwritten by a sweep that read an older snapshot.
+     */
+    public boolean invalidate(
+            UUID id,
+            String failureCode,
+            String failureReason,
+            Instant updatedAt) {
+        int rows = jdbc.update("""
+                UPDATE jobs
+                SET status = 'INVALID',
+                    failure_code = :failureCode,
+                    failure_reason = :failureReason,
+                    updated_at = :updatedAt
+                WHERE id = :id
+                  AND status = 'ACTIVE'
+                """,
+                new MapSqlParameterSource()
+                        .addValue("id", id)
+                        .addValue("failureCode", failureCode)
+                        .addValue("failureReason", failureReason)
                         .addValue("updatedAt", SqlTime.toOffsetDateTime(updatedAt)));
         return rows == 1;
     }

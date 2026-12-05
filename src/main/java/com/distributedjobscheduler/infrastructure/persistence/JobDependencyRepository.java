@@ -1,5 +1,6 @@
 package com.distributedjobscheduler.infrastructure.persistence;
 
+import com.distributedjobscheduler.domain.model.DependencyEdge;
 import com.distributedjobscheduler.domain.policy.JobStatus;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -111,6 +112,23 @@ public class JobDependencyRepository {
                 """,
                 new MapSqlParameterSource("jobId", jobId),
                 UUID.class);
+    }
+
+    /**
+     * Loads every parent-only edge for the leader's DAG sweep.
+     *
+     * <p>The v1 graph is expected to stay modest; loading edges once avoids an
+     * N+1 walk per waiting run while cycle detection needs ancestor visibility.
+     */
+    public List<DependencyEdge> findAllEdges() {
+        return jdbc.query("""
+                SELECT job_id, depends_on_job_id
+                FROM job_dependencies
+                ORDER BY job_id, depends_on_job_id
+                """,
+                (rs, rowNum) -> new DependencyEdge(
+                        rs.getObject("job_id", UUID.class),
+                        rs.getObject("depends_on_job_id", UUID.class)));
     }
 
     public List<UpstreamJobState> findUpstreamStates(UUID jobId) {

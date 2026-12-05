@@ -19,6 +19,18 @@ security:
     secret: c2xpY2UtMS10ZXN0LXNlY3JldC1tdXN0LWJlLWF0LWxlYXN0LTMyLWJ5dGVz
     issuer: distributed-job-scheduler-test
 
+# Integration tests drive sweeps explicitly for determinism; the production
+# scheduler loop must not race test fixtures.
+scheduler:
+  enabled: false
+  leader:
+    lease-duration: 30s
+    renew-interval: 5s
+  sweep:
+    interval: 1s
+    cron:
+      max-catchup-ticks: 100
+
 springdoc:
   api-docs:
     enabled: false

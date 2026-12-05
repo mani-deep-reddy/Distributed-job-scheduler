@@ -49,3 +49,14 @@ security:
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:distributed-job-scheduler}
+
+scheduler:
+  enabled: ${SCHEDULER_ENABLED:true}
+  instance-id: ${SCHEDULER_INSTANCE_ID:}
+  leader:
+    lease-duration: 30s
+    renew-interval: 5s
+  sweep:
+    interval: 1s
+    cron:
+      max-catchup-ticks: 100
