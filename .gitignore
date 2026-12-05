@@ -1,0 +1,34 @@
+# Agent / local instructions (never commit)
+AGENTS.md
+CLAUDE.md
+.cursor/
+.aider*
+*.local.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output
+target/
+build/
+out/
+*.class
+
+# Maven wrapper / IDE / OS noise
+.mvn/wrapper/maven-wrapper.jar
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
